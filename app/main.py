@@ -40,7 +40,12 @@ import src.visualization as visualization  # noqa: E402
 
 # Streamlit Cloud can rerun this entry point without restarting Python after a
 # deployment. Refresh the drawing module so updated renderers are picked up.
-reload(visualization)
+import src.interface as interface
+
+if not hasattr(visualization, "DARK_COLORS"):
+    reload(visualization)
+if not hasattr(interface, "render_ranking"):
+    reload(interface)
 from src.visualization import atom_colour_key, generate_conformer, interactive_3d_html, molecule_png  # noqa: E402
 from src.preview import preview_html
 from src.interface import apply_lab_theme, render_workspace_header, render_lab_table  # noqa: E402
@@ -311,7 +316,7 @@ def render_library() -> None:
                 try:
                     data = b64encode(cached_2d(record.canonical_smiles, st.session_state.lab_dark)).decode("ascii")
                     st.markdown(
-                        f'<img class="sample" src="data:image/png;base64,{data}" alt="{name} structure">',
+                        f'<img class="sample" style="display:block;width:100%;max-width:260px;height:130px;object-fit:contain;margin:auto" src="data:image/png;base64,{data}" alt="{name} structure">',
                         unsafe_allow_html=True,
                     )
                 except MoleculeError:
