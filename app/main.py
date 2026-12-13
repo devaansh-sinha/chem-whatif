@@ -36,12 +36,23 @@ from src.optimization import (  # noqa: E402
 )
 from src.reasoning import descriptor_change_sentences  # noqa: E402
 from src.visualization import atom_colour_key, generate_conformer, interactive_3d_html, molecule_png  # noqa: E402
+from src.preview import preview_html
 from src.interface import apply_lab_theme, render_workspace_header, render_lab_table  # noqa: E402
 
 
 st.set_page_config(page_title="CHEM-WHATIF | Computational Laboratory", page_icon="⚗", layout="wide", initial_sidebar_state="auto")
 
-EXAMPLES = ("Aspirin", "Caffeine", "Paracetamol", "Ibuprofen", "Ethanol", "Acetone", "Phenol", "Benzaldehyde")
+# Example structures are local so the compound library also works offline.
+EXAMPLES = {
+    "Aspirin": "CC(=O)Oc1ccccc1C(=O)O",
+    "Caffeine": "Cn1c(=O)c2c(ncn2C)n(C)c1=O",
+    "Paracetamol": "CC(=O)Nc1ccc(O)cc1",
+    "Ibuprofen": "CC(C)Cc1ccc(C(C)C(=O)O)cc1",
+    "Ethanol": "CCO",
+    "Acetone": "CC(=O)C",
+    "Phenol": "Oc1ccccc1",
+    "Benzaldehyde": "O=Cc1ccccc1",
+}
 NUMERIC_PROPERTIES = ("molecular_weight", "logp", "tpsa", "hbd", "hba", "rotatable_bonds")
 
 
@@ -146,8 +157,8 @@ def display_3d(mol) -> None:
 def comparison_table(original: dict[str, object], modified: dict[str, object]) -> pd.DataFrame:
     rows = []
     for key in NUMERIC_PROPERTIES:
-        before = float(original[key])
-        after = float(modified[key])
+        before = original[key]
+        after = modified[key]
         delta = after - before
         if key in {"molecular_weight", "logp", "tpsa"}:
             delta_text = f"{delta:+.2f}"
@@ -188,9 +199,7 @@ def display_candidate_comparison(
     original_mol,
     candidate: Candidate,
     original_descriptors: dict[str, object],
-    title: str = "Molecule Comparison",
 ) -> None:
-    st.subheader(title)
     original_column, modified_column = st.columns(2, gap="large")
     with original_column:
         display_molecule_image(original_mol, "Starting molecule — edited site highlighted", candidate.starting_highlight_atoms)
@@ -274,74 +283,91 @@ def display_category(title: str, candidates: tuple[ScreenedCandidate, ...], css:
         show_screened_candidate(candidates[selected], original)
 
 
-def render_sidebar(current_page) -> None:
-    with st.sidebar:
+def render_navigation(current_page) -> None:
+    with st.container(key="masthead", horizontal=True, vertical_alignment="center"):
         st.markdown(
-            '<div class="lab-brand">CHEM-WHATIF</div>'
-            '<div class="brand-description">Computational chemistry laboratory</div>',
+            '<div class="wordmark"><span class="ring" style="display:inline-block;line-height:1.25">⬡</span>CHEM<span>WHATIF</span></div>',
+            unsafe_allow_html=True, width="content",
+        )
+        for page, label in zip(LABORATORY_PAGES, ("Analysis", "What-If", "Optimization")):
+            active = page.url_path == current_page.url_path
+            with st.container(key="active_nav" if active else f"nav_{label}", width="content"):
+                st.page_link(page, label=label, width="content")
+
+
+def render_library() -> None:
+    search, model = st.columns((1, 1.1), gap="large", vertical_alignment="center")
+    with search:
+        st.markdown(
+            '<div class="intro"><h1>Explore molecular<br><em>structure.</em></h1>'
+            '<p>Inspect a molecule in 3D, change a functional group and see how its properties shift.</p></div>',
             unsafe_allow_html=True,
         )
-        for number, page in enumerate(LABORATORY_PAGES):
-            with st.container(key=f"lab_nav_{number}"):
-                st.page_link(page, label=page.title)
-            if page.url_path == current_page.url_path:
-                st.markdown(
-                    f'<style>.st-key-lab_nav_{number} [data-testid="stPageLink"] a '
-                    '{background:#e5eef6;border-left:3px solid #245b83;font-weight:600;}</style>',
-                    unsafe_allow_html=True,
-                )
-        if st.session_state.analysis:
-            molecule_name = escape(st.session_state.analysis["name"])
-            st.markdown(
-                f'<div class="rail-molecule"><small>Starting molecule</small>'
-                f'<strong>{molecule_name}</strong></div>',
-                unsafe_allow_html=True,
-            )
+        render_input_area()
+    with model:
+        name = st.session_state.get("preview_name", "Caffeine")
+        record = parse_smiles(EXAMPLES[name], name=name, source="Built-in example")
+        try:
+            block, _, _ = cached_3d(record.canonical_smiles)
+            st.iframe(preview_html(name, block), height=396, width="stretch")
+        except MoleculeError:
+            display_molecule_image(record.mol, name)
+        with st.container(horizontal=True, vertical_alignment="center"):
+            st.selectbox("Preview compound", list(EXAMPLES), index=1, key="preview_name",
+                         label_visibility="collapsed", width=200)
+            st.button("Open analysis", icon=":material/arrow_forward:", on_click=save_analysis,
+                      args=(record,), key="open_preview")
+    st.markdown('<h3 class="library-title">Compound library</h3>', unsafe_allow_html=True)
+    with st.container(horizontal=True, gap="medium", key="library"):
+        for name, smiles in EXAMPLES.items():
+            record = parse_smiles(smiles, name=name, source="Built-in example")
+            formula = calculate_descriptors(record.mol)["formula"]
+            with st.container(key=f"sample_{name}", width=238, border=True):
+                try:
+                    data = b64encode(cached_2d(record.canonical_smiles)).decode("ascii")
+                    st.markdown(
+                        f'<img class="sample" src="data:image/png;base64,{data}" alt="{name} structure">',
+                        unsafe_allow_html=True,
+                    )
+                except MoleculeError:
+                    st.caption("Preview unavailable")
+                st.button(f"{name}  ·  {formula}", key=f"open_{name}", width="stretch",
+                          on_click=save_analysis, args=(record,))
 
 
 def render_input_area() -> None:
-    with st.form("molecule_name_form", clear_on_submit=False):
-        input_column, action_column = st.columns((4, 1))
-        with input_column:
-            name = st.text_input("Molecule name", placeholder="e.g., Aspirin or Benzaldehyde")
-        with action_column:
-            st.markdown("<br>", unsafe_allow_html=True)
-            submitted = st.form_submit_button("Analyze molecule", width="stretch", type="primary")
+    with st.form("molecule_name_form", border=False):
+        field, action = st.columns((3, 1), vertical_alignment="bottom")
+        with field:
+            name = st.text_input("Molecule name", placeholder="Search by molecule name",
+                                 icon=":material/search:", label_visibility="collapsed")
+        with action:
+            submitted = st.form_submit_button("Analyze", width="stretch", type="primary")
     if submitted:
         try:
             with st.spinner("Resolving the structure and calculating its molecular profile…"):
                 resolved_name, smiles, source = cached_name_resolution(name)
                 save_analysis(parse_smiles(smiles, name=resolved_name, source=source))
+                st.rerun()
         except MoleculeError as error:
             st.error(str(error))
         except Exception:
             st.error("The molecule could not be analyzed. Please check its spelling and try again.")
-    with st.expander("Example molecules"):
-        example_column, example_action = st.columns((4, 1))
-        with example_column:
-            example = st.selectbox("Or choose a quick example", EXAMPLES, key="quick_example")
-        with example_action:
-            st.markdown("<br>", unsafe_allow_html=True)
-            use_example = st.button("Load example", key="analyze_quick_example", width="stretch")
-        if use_example:
-            try:
-                with st.spinner("Preparing the selected example…"):
-                    resolved_name, smiles, source = cached_name_resolution(example)
-                    save_analysis(parse_smiles(smiles, name=resolved_name, source=source))
-                st.success(f"{resolved_name} is ready for exploration.")
-            except MoleculeError as error:
-                st.error(str(error))
-            except Exception:
-                st.error("The selected example could not be analyzed right now.")
-    with st.expander("Technical input (optional)", expanded=False):
-        st.caption("For advanced troubleshooting only. Normal use never requires chemical notation.")
-        technical_smiles = st.text_input("SMILES structure", key="technical_smiles", placeholder="Optional technical structure input")
-        if st.button("Analyze technical structure", key="analyze_technical"):
-            try:
-                save_analysis(parse_smiles(technical_smiles, name="Technical structure", source="Technical SMILES input"))
-                st.success("Technical structure is ready for exploration.")
-            except MoleculeError as error:
-                st.error(str(error))
+    with st.container(horizontal=True):
+        if st.session_state.analysis:
+            with st.popover("Example molecules", icon=":material/grid_view:"):
+                for name, smiles in EXAMPLES.items():
+                    example = parse_smiles(smiles, name=name, source="Built-in example")
+                    st.button(name, key=f"switch_{name}", on_click=save_analysis,
+                              args=(example,), width="stretch")
+        with st.popover("Enter SMILES", type="tertiary"):
+            technical_smiles = st.text_input("SMILES structure", key="technical_smiles", placeholder="Optional technical structure input")
+            if st.button("Analyze technical structure", key="analyze_technical"):
+                try:
+                    save_analysis(parse_smiles(technical_smiles, name="Technical structure", source="Technical SMILES input"))
+                    st.rerun()
+                except MoleculeError as error:
+                    st.error(str(error))
 
 
 def render_analysis(record: MoleculeRecord) -> None:
@@ -355,7 +381,7 @@ def render_analysis(record: MoleculeRecord) -> None:
     )
     visual, properties = st.columns((1.2, 1), gap="large")
     with visual:
-        st.markdown('<div class="section-tag">Molecular structure</div>', unsafe_allow_html=True)
+
         drawing, conformer = st.tabs(("2D structure", "3D conformer"))
         with drawing:
             display_molecule_image(record.mol, "Calculated 2D structure · atom connectivity")
@@ -365,7 +391,7 @@ def render_analysis(record: MoleculeRecord) -> None:
     with properties:
         st.markdown('<div class="section-tag">Calculated properties</div>', unsafe_allow_html=True)
         render_metric_grid(descriptors)
-        st.caption("RDKit-calculated descriptors. These values are computational estimates.")
+        st.caption("Estimated from the structure using RDKit.")
     st.markdown('<div class="section-tag">Functional groups</div>', unsafe_allow_html=True)
     if groups:
         pills = "".join(
@@ -384,10 +410,9 @@ def render_analysis(record: MoleculeRecord) -> None:
 def render_modifications_page(record: MoleculeRecord) -> None:
     descriptors = calculate_descriptors(record.mol)
     analysis_key = record.canonical_smiles
-    if st.button("Generate modifications", key=f"generate_{analysis_key}", type="primary"):
+    if st.session_state.candidate_generation is None:
         with st.spinner("Scanning structural sites and validating candidate molecules…"):
             st.session_state.candidate_generation = generate_candidates(record.mol)
-            st.session_state.optimization_result = None
     generation: CandidateGeneration | None = st.session_state.candidate_generation
     if generation is not None:
         st.caption(
@@ -542,12 +567,16 @@ def display_optimization_result(result: OptimizationResult, original: dict[str, 
 
 def render_page(page: str) -> None:
     """Render only the selected laboratory workspace, sharing molecular state."""
-    render_workspace_header(page)
-    if page == "analysis":
-        render_input_area()
+    if page != "analysis":
+        render_workspace_header(page)
+    if page == "analysis" and st.session_state.analysis:
+        with st.expander("Change molecule", icon=":material/search:"):
+            render_input_area()
     record = record_from_state()
     if record is None:
-        if page != "analysis":
+        if page == "analysis":
+            render_library()
+        else:
             st.info("Choose and analyze a molecule on the Molecule Analysis page to begin.")
             st.page_link(ANALYSIS_PAGE, label="Go to Molecule Analysis")
         return
@@ -606,17 +635,17 @@ def render_page_navigation(current_page) -> None:
                 st.switch_page(following)
         elif st.button("Return to Molecule Analysis", key="return_to_analysis", width="stretch"):
             st.switch_page(ANALYSIS_PAGE)
-    if st.session_state.analysis is None:
-        st.caption("Analyze a molecule to continue to the next page.")
+
 
 
 def main() -> None:
     initialise_state()
     apply_lab_theme()
     navigation = st.navigation(list(LABORATORY_PAGES), position="hidden")
+    render_navigation(navigation)
     navigation.run()
-    render_sidebar(navigation)
-    render_page_navigation(navigation)
+    if st.session_state.analysis:
+        render_page_navigation(navigation)
 
 
 if __name__ == "__main__":
