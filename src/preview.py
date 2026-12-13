@@ -10,10 +10,10 @@ from .chemistry import MoleculeError
 
 # Highlight, label, shadow and rim for each element in the example library.
 PALETTE = {
-    "C": ["#62758b", "Carbon", "#203348", "#102035"],
+    "C": ["#14181F", "Carbon", "#10151b", "#102035"],
     "H": ["#ffffff", "Hydrogen", "#d3dee8", "#99adbf"],
-    "N": ["#508aff", "Nitrogen", "#1c49cb", "#122783"],
-    "O": ["#ff7463", "Oxygen", "#e43229", "#9f1614"],
+    "N": ["#2F4F8F", "Nitrogen", "#1b315e", "#122783"],
+    "O": ["#B3402F", "Oxygen", "#802620", "#9f1614"],
 }
 
 
