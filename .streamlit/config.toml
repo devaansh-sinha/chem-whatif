@@ -8,8 +8,11 @@ gatherUsageStats = false
 
 [theme]
 base = "light"
-primaryColor = "#245B83"
+primaryColor = "#2056BC"
 backgroundColor = "#FFFFFF"
 secondaryBackgroundColor = "#F3F6F9"
-textColor = "#192B3B"
+textColor = "#142B46"
 font = "sans serif"
+
+[client]
+toolbarMode = "minimal"
