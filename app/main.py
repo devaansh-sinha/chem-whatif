@@ -147,8 +147,8 @@ def display_3d(mol) -> None:
             for symbol, name, colour, colour_name in atom_colour_key(mol)
         )
         st.markdown(f'<div class="lab-card"><b>Atom colour key</b><div style="margin-top:10px;">{swatches}</div></div>', unsafe_allow_html=True)
-        html = interactive_3d_html(ConformerResult(molblock, force_field, status), height=320)
-        st.iframe(html, width="stretch", height=375)
+        html = interactive_3d_html(ConformerResult(molblock, force_field, status), height=375)
+        st.iframe(html, width="stretch", height=430)
         st.caption(f"Computational conformer: {force_field}; {status}. Rotate with mouse or trackpad; use the controls inside the viewer to change zoom.")
     except Exception:
         st.info("A 3D conformer could not be generated for this molecule in the current environment.")
