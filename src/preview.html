@@ -1,0 +1,90 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#182d43;font:14px system-ui}
+main{position:relative;background:radial-gradient(ellipse at 48% 42%,#fff 10%,#edf5fa 85%);border-radius:20px;overflow:hidden}
+canvas{width:100%;height:334px;display:block;cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}
+aside,footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+aside{position:absolute;top:15px;left:18px;right:16px;pointer-events:none}
+strong{font-size:17px;letter-spacing:-.4px}
+button{pointer-events:auto;background:white;border:1px solid #ccd9e4;border-radius:20px;padding:7px 12px;color:#17364c;cursor:pointer;font-weight:600}
+button:hover{border-color:#1755b3}
+footer{padding:0 16px 16px;flex-wrap:wrap;font-size:12px;font-weight:500}
+#key{display:flex;gap:10px;flex-wrap:wrap}
+i{display:inline-block;width:10px;height:10px;border:1px solid #0002;border-radius:50%;margin-right:4px}
+</style>
+<main><aside><strong>MODEL_TITLE</strong><button id="spin">Pause</button></aside>
+<canvas aria-label="Computational conformer. Drag to rotate or use arrow keys." tabindex="0"></canvas>
+<footer><div id="key"></div><span>Drag to rotate</span></footer></main>
+<script>
+const {atoms,bonds,palette}=MODEL_DATA;
+const canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d');
+const spin=document.querySelector('#spin');
+for(const symbol of new Set(atoms.map(a=>a[3]))){
+ const label=document.createElement('span'), dot=document.createElement('i');
+ dot.style.background=palette[symbol][0];
+ label.append(dot,palette[symbol][1]);
+ document.querySelector('#key').append(label);
+}
+let yaw=-.32,pitch=.43,drag=null,previous=0;
+let rotating=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+const extent=Math.max(...atoms.map(([x,y,z])=>Math.hypot(x,y,z)))+.53;
+function draw(){
+ const w=canvas.clientWidth,h=canvas.clientHeight;
+ const scale=Math.min(w-16,h-50)/(2*extent);
+ ctx.clearRect(0,0,w,h);
+ const points=atoms.map(([x,y,z,s])=>{
+   const depth=z*Math.cos(yaw)-x*Math.sin(yaw);
+   return {x:w/2+scale*(x*Math.cos(yaw)+z*Math.sin(yaw)),
+     y:h/2+9+scale*(y*Math.cos(pitch)-depth*Math.sin(pitch)),
+     z:y*Math.sin(pitch)+depth*Math.cos(pitch),s};
+ });
+ const objects=points.map(p=>({z:p.z,paint(){
+   const r=scale*(p.s==='H'?.29:.49);
+   const g=ctx.createRadialGradient(p.x-r*.34,p.y-r*.4,0,p.x,p.y,r);
+   g.addColorStop(0,'#fff');g.addColorStop(.23,palette[p.s][0]);
+   g.addColorStop(.78,palette[p.s][2]);g.addColorStop(1,palette[p.s][3]);
+   ctx.fillStyle=g;ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fill();
+ }}));
+ for(const [i,j] of bonds){
+   const a=points[i],b=points[j];
+   const angle=Math.atan2(b.y-a.y,b.x-a.x),r=.14*scale;
+   const dx=Math.sin(angle)*r,dy=-Math.cos(angle)*r;
+   objects.push({z:(a.z+b.z)/2,paint(){
+     const g=ctx.createLinearGradient(a.x-dx,a.y-dy,a.x+dx,a.y+dy);
+     g.addColorStop(0,'#536579');g.addColorStop(.65,'#e0e8f1');g.addColorStop(1,'#8091a5');
+     ctx.strokeStyle=g;ctx.lineWidth=2*r;ctx.lineCap='round';
+     ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+   }});
+ }
+ objects.sort((a,b)=>a.z-b.z).forEach(o=>o.paint());
+}
+new ResizeObserver(()=>{
+ const d=Math.min(devicePixelRatio,2);
+ canvas.width=canvas.clientWidth*d;canvas.height=canvas.clientHeight*d;
+ ctx.setTransform(d,0,0,d,0,0);draw();
+}).observe(canvas);
+function frame(t){
+ if(!rotating)return;
+ yaw+=Math.min(50,t-previous)*.00028;previous=t;draw();requestAnimationFrame(frame);
+}
+function play(value){
+ rotating=value;spin.textContent=value?'Pause':'Rotate';
+ if(value)requestAnimationFrame(frame);
+}
+play(rotating);
+spin.onclick=()=>play(!rotating);
+canvas.onpointerdown=e=>{play(false);drag=e;canvas.setPointerCapture(e.pointerId)};
+canvas.onpointermove=e=>{
+ if(!drag)return;
+ yaw+=(e.clientX-drag.clientX)*.012;pitch-=(e.clientY-drag.clientY)*.012;drag=e;draw();
+};
+canvas.onlostpointercapture=()=>drag=null;
+canvas.onkeydown=e=>{
+ if(!e.key.startsWith('Arrow'))return;
+ e.preventDefault();play(false);
+ yaw+=.15*((e.key==='ArrowRight')-(e.key==='ArrowLeft'));
+ pitch+=.15*((e.key==='ArrowUp')-(e.key==='ArrowDown'));draw();
+};
+</script></html>
