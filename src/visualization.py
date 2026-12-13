@@ -123,7 +123,7 @@ def interactive_3d_html(conformer: ConformerResult, theme: str = "light", height
         import py3Dmol
 
         dark = theme == "dark"
-        background = "#101827" if dark else "#f7fafc"
+        background = "#1c201e" if dark else "#ffffff"
         viewer = py3Dmol.view(width="100%", height=height)
         viewer.addModel(conformer.molblock, "mol")
         structure = Chem.MolFromMolBlock(conformer.molblock, removeHs=False)
@@ -141,9 +141,9 @@ def interactive_3d_html(conformer: ConformerResult, theme: str = "light", height
         viewer.render()
         rendered = viewer._make_html()
         viewer_variable = f"viewer_{viewer.uniqueid}"
-        text_color = "#eaf1ff" if dark else "#162235"
-        border = "#43526c" if dark else "#cbd5e1"
-        button_bg = "#1f304a" if dark else "#ffffff"
+        text_color = "#eff1eb" if dark else "#192b3b"
+        border = "#3b433d" if dark else "#b7c4cf"
+        button_bg = "#252b27" if dark else "#f3f6f9"
         # These buttons live in the same iframe/document as py3Dmol. The calls
         # operate directly on its viewer object, so they are genuine 3D controls.
         controls = f"""
