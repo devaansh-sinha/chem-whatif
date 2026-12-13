@@ -43,6 +43,12 @@ Chem-WhatIf/
 
 ## Technology stack
 
+The interface uses a white background, high-contrast text, and restrained blue accents
+for projection. Molecule analysis places the 2D/3D viewer beside calculated
+properties. Comparisons show structures side by side, and detailed optimization
+checks and tied positional isomers are available on demand. Presentation helpers
+live in `src/interface.py`, separately from chemistry.
+
 | Component | Role |
 |---|---|
 | Python | Application and scientific workflow language |
@@ -145,7 +151,6 @@ streamlit run app/main.py
 
 The browser opens locally. Enter a molecule name such as **Aspirin**, **Caffeine**, **Paracetamol**, **Ibuprofen**, **Ethanol**, **Acetone**, **Phenol**, or **Benzaldehyde**. Name resolution uses PubChem, so it needs internet access for a previously unseen name. The optional technical SMILES input is hidden under *Technical input* and is not part of the normal professor-facing workflow.
 
-The visible Light mode / Dark mode control persists in the current Streamlit session and is implemented with a full interface palette, including readable cards, controls, tables, structure containers, and 3D backgrounds.
 
 Use the sidebar or bottom **Next / Back** buttons to move between three pages: **Molecule Analysis**, **What-If Modifications**, and **Optimization**. Analysis includes the original 2D and 3D structures; What-If includes the comparison and modified 3D structure. The starting molecule, generated modifications, and optimization results are shared across pages. Optimization can prepare candidates automatically. A visible **Atom colour key** above each 3D viewer shows the elements present, with a colour swatch and written colour name, including explicit hydrogens. The key and atom rendering use the same palette.
 
@@ -168,7 +173,7 @@ In [Streamlit Community Cloud](https://share.streamlit.io/), create an app using
 No API keys are required. Name lookup needs access to PubChem, and the interactive
 3D viewer loads the 3Dmol.js library in the visitor's browser. After deployment,
 verify name lookup, the original and modified structures, the atom colour keys,
-Next/Back navigation, optimization, and both themes. Session results are temporary;
+Next/Back navigation, and optimization in the white interface. Session results are temporary;
 restarting the app or opening a new session requires analyzing a molecule again.
 
 ## Run tests
