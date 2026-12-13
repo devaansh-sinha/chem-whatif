@@ -7,6 +7,7 @@ from __future__ import annotations
 from html import escape
 from base64 import b64encode
 from pathlib import Path
+from importlib import reload
 import sys
 
 import pandas as pd
@@ -35,6 +36,11 @@ from src.optimization import (  # noqa: E402
     optimize,
 )
 from src.reasoning import descriptor_change_sentences  # noqa: E402
+import src.visualization as visualization  # noqa: E402
+
+# Streamlit Cloud can rerun this entry point without restarting Python after a
+# deployment. Refresh the drawing module so updated renderers are picked up.
+reload(visualization)
 from src.visualization import atom_colour_key, generate_conformer, interactive_3d_html, molecule_png  # noqa: E402
 from src.preview import preview_html
 from src.interface import apply_lab_theme, render_workspace_header, render_lab_table  # noqa: E402
