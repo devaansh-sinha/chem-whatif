@@ -10,7 +10,7 @@ from .chemistry import MoleculeError, validate_molecule
 
 # One explicit palette drives both the rendered atoms and their legend.
 ELEMENT_COLORS = {
-    "H": "#FFFFFF", "C": "#909090", "N": "#3050F8", "O": "#FF0D0D",
+    "H": "#FFFFFF", "C": "#657687", "N": "#365DD8", "O": "#D83C38",
     "F": "#90E050", "Cl": "#1FF01F", "Br": "#A62929", "I": "#940094",
     "S": "#FFFF30", "P": "#FF8000", "B": "#FFB5B5", "Si": "#F0C8A0",
 }
@@ -123,7 +123,7 @@ def interactive_3d_html(conformer: ConformerResult, theme: str = "light", height
         import py3Dmol
 
         dark = theme == "dark"
-        background = "#1c201e" if dark else "#ffffff"
+        background = "#1c201e" if dark else "#edf2f6"
         viewer = py3Dmol.view(width="100%", height=height)
         viewer.addModel(conformer.molblock, "mol")
         structure = Chem.MolFromMolBlock(conformer.molblock, removeHs=False)
@@ -133,10 +133,12 @@ def interactive_3d_html(conformer: ConformerResult, theme: str = "light", height
         for symbol in elements:
             color = ELEMENT_COLORS.get(symbol, "#DA70D6")
             viewer.setStyle({"elem": symbol}, {
-                "stick": {"radius": 0.17, "color": color},
-                "sphere": {"scale": 0.28, "color": color},
+                "stick": {"radius": 0.095 if symbol == "H" else 0.135, "color": color},
+                "sphere": {"scale": 0.22 if symbol == "H" else 0.31, "color": color},
             })
         viewer.setBackgroundColor(background)
+        viewer.rotate(18, "x")
+        viewer.rotate(-16, "y")
         viewer.zoomTo()
         viewer.render()
         rendered = viewer._make_html()
@@ -146,10 +148,28 @@ def interactive_3d_html(conformer: ConformerResult, theme: str = "light", height
         button_bg = "#252b27" if dark else "#f3f6f9"
         # These buttons live in the same iframe/document as py3Dmol. The calls
         # operate directly on its viewer object, so they are genuine 3D controls.
+        # Fit the shorter viewport dimension, including when a hidden tab opens.
+        fit = f"""
+        const molecule = {viewer_variable};
+        const initialView = molecule.getView().slice();
+        window.fitModel = function(reset) {{
+            if (reset) molecule.setView(initialView.slice());
+            molecule.resize();
+            molecule.zoomTo();
+            const widthFactor = Math.min(1, (window.innerWidth - 6) / {height});
+            molecule.zoom(widthFactor * .94);
+            molecule.render();
+        }};
+        window.fitModel(false);
+        window.addEventListener('resize', () => window.fitModel(false));
+        """
+        end = rendered.rindex("});")
+        rendered = rendered[:end] + fit + rendered[end:]
         controls = f"""
+        <style>body{{margin:0;font:14px system-ui;color:{text_color}}}button{{font:inherit}}button{{white-space:nowrap}}@media(max-width:340px){{button{{padding:7px 6px!important;font-size:12px}}}}</style>
         <div style="display:flex;gap:8px;justify-content:center;margin:8px 0 0;font-family:Arial,sans-serif;">
           <button data-zoom="out" onclick="{viewer_variable}.zoom(0.8);{viewer_variable}.render();" style="cursor:pointer;border:1px solid {border};background:{button_bg};color:{text_color};border-radius:7px;padding:7px 13px;">Zoom Out</button>
-          <button data-zoom="reset" onclick="{viewer_variable}.zoomTo();{viewer_variable}.render();" style="cursor:pointer;border:1px solid {border};background:{button_bg};color:{text_color};border-radius:7px;padding:7px 13px;">Reset</button>
+          <button data-zoom="reset" onclick="window.fitModel(true)" style="cursor:pointer;border:1px solid {border};background:{button_bg};color:{text_color};border-radius:7px;padding:7px 13px;">Reset</button>
           <button data-zoom="in" onclick="{viewer_variable}.zoom(1.25);{viewer_variable}.render();" style="cursor:pointer;border:1px solid {border};background:{button_bg};color:{text_color};border-radius:7px;padding:7px 13px;">Zoom In</button>
         </div>
         """

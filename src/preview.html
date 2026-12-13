@@ -32,7 +32,7 @@ let rotating=!matchMedia('(prefers-reduced-motion: reduce)').matches;
 const extent=Math.max(...atoms.map(([x,y,z])=>Math.hypot(x,y,z)))+.53;
 function draw(){
  const w=canvas.clientWidth,h=canvas.clientHeight;
- const scale=Math.min(w-16,h-50)/(2*extent);
+ const scale=Math.min(w-12,h-32)/(2*extent);
  ctx.clearRect(0,0,w,h);
  const points=atoms.map(([x,y,z,s])=>{
    const depth=z*Math.cos(yaw)-x*Math.sin(yaw);
@@ -41,22 +41,30 @@ function draw(){
      z:y*Math.sin(pitch)+depth*Math.cos(pitch),s};
  });
  const objects=points.map(p=>({z:p.z,paint(){
-   const r=scale*(p.s==='H'?.29:.49);
+   const r=scale*(p.s==='H'?.24:.43);
    const g=ctx.createRadialGradient(p.x-r*.34,p.y-r*.4,0,p.x,p.y,r);
-   g.addColorStop(0,'#fff');g.addColorStop(.23,palette[p.s][0]);
+   g.addColorStop(0,p.s==='H'?'#ffffff':'#d4e1ec');g.addColorStop(.36,palette[p.s][0]);
    g.addColorStop(.78,palette[p.s][2]);g.addColorStop(1,palette[p.s][3]);
    ctx.fillStyle=g;ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fill();
  }}));
  for(const [i,j] of bonds){
    const a=points[i],b=points[j];
-   const angle=Math.atan2(b.y-a.y,b.x-a.x),r=.14*scale;
-   const dx=Math.sin(angle)*r,dy=-Math.cos(angle)*r;
-   objects.push({z:(a.z+b.z)/2,paint(){
-     const g=ctx.createLinearGradient(a.x-dx,a.y-dy,a.x+dx,a.y+dy);
-     g.addColorStop(0,'#536579');g.addColorStop(.65,'#e0e8f1');g.addColorStop(1,'#8091a5');
-     ctx.strokeStyle=g;ctx.lineWidth=2*r;ctx.lineCap='round';
-     ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
-   }});
+   // Depth-sort short sections so a tilted bond disappears behind the near atom.
+   const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;
+   const length=Math.hypot(dx,dy);
+   if(length<.1)continue;
+   const radius=scale*(a.s==='H'||b.s==='H'?.085:.115);
+   for(let k=0;k<12;k++){
+     const t=k/12,u=(k+1)/12,x=a.x+t*dx,y=a.y+t*dy;
+     const paletteEntry=palette[k<6?a.s:b.s];
+     objects.push({z:a.z+(t+u)*.5*dz,paint(){
+       const nx=-dy/length*radius,ny=dx/length*radius;
+       const g=ctx.createLinearGradient(x-nx,y-ny,x+nx,y+ny);
+       g.addColorStop(0,paletteEntry[2]);g.addColorStop(.65,paletteEntry[0]);g.addColorStop(1,paletteEntry[2]);
+       ctx.strokeStyle=g;ctx.lineWidth=2*radius;ctx.lineCap='butt';
+       ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(a.x+u*dx+.5*dx/length,a.y+u*dy+.5*dy/length);ctx.stroke();
+     }});
+   }
  }
  objects.sort((a,b)=>a.z-b.z).forEach(o=>o.paint());
 }
